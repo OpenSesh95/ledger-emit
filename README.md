@@ -2,6 +2,8 @@
 
 🎯 **TL;DR** — A deterministic emission step for scheduled jobs and agents: the job logs its own outcome as its last act, absence prints `MISSING` instead of being back-filled, transport failure spools instead of losing the event, and a bounded reader hands the next consumer the latest state per task. Zero dependencies, env-only config, no endpoint or credential ships in the code.
 
+> Extracted from a running personal agent-infrastructure system; scrubbed, fresh history where noted. Published Dec 2026.
+
 **🧭 Why a mechanism, not a convention**
 - Logging that depends on a human or an agent session *remembering* decays. Logging wired into the job itself does not — the step fires because the job ran.
 - The job's identity (`source · task`) is stamped from the call, the state comes from the run's own outcome, the delta is the job's own one-line result. No judgment in the loop.
