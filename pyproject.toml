@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ledger-emit"
+version = "0.1.0"
+description = "A deterministic emission step and bounded ledger reader for scheduled jobs and agents: jobs log their own outcome, absence prints MISSING, transport failure spools instead of losing the event."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+keywords = ["ledger", "observability", "cron", "agents", "event-log"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Logging",
+]
+
+[project.scripts]
+ledger-emit = "ledger_emit.emit:main"
+ledger-read = "ledger_emit.read:main"
+
+[project.urls]
+Homepage = "https://github.com/OpenSesh95/ledger-emit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
