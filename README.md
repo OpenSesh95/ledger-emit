@@ -2,12 +2,14 @@
 
 🎯 **TL;DR** — A deterministic emission step for scheduled jobs and agents: the job logs its own outcome as its last act, absence prints `MISSING` instead of being back-filled, transport failure spools instead of losing the event, and a bounded reader hands the next consumer the latest state per task. Zero dependencies, env-only config, no endpoint or credential ships in the code.
 
-**🧭 Why a mechanism, not a convention**
+## 🧭 Why a mechanism, not a convention
 - Logging that depends on a human or an agent session *remembering* decays. Logging wired into the job itself does not — the step fires because the job ran.
 - The job's identity (`source · task`) is stamped from the call, the state comes from the run's own outcome, the delta is the job's own one-line result. No judgment in the loop.
 - A run with no result line emits `delta=MISSING` — never interpolated, never back-filled. Silence becomes a measured fact, not a gap you guess across.
 
-**🏗️ Architecture**
+## 🏗️ Architecture
+
+A job calls `ledger-emit` as its last step; the event is built and screened, then sent to an HTTPS endpoint or a local JSONL file, or spooled if delivery fails. `ledger-read` turns the file back into a bounded slice.
 
 ```mermaid
 flowchart LR
@@ -25,7 +27,11 @@ flowchart LR
 
 Two commands, one contract: `ledger-emit` writes, `ledger-read` reads the latest event per `(source, task)` in a time window. The schema (`src/ledger_emit/schema.py`) is the single home for the field contract.
 
-**🚀 Usage**
+- `build_event()` and `screen_text()` — `src/ledger_emit/schema.py`
+- `send()`, `spool()`, `flush_spool()` — `src/ledger_emit/transport.py`
+- `emit()` / `ledger-emit` — `src/ledger_emit/emit.py`; `slice_from_rows()` / `ledger-read` — `src/ledger_emit/read.py`
+
+## 🚀 Usage
 
 ```bash
 pip install .            # or run from source: PYTHONPATH=src python -m ledger_emit.emit …
@@ -57,7 +63,9 @@ outcome, row = emit("example-team", "nightly-job", "completed", "27 of 28 review
 # outcome: "emitted" | "spooled" | "refused"
 ```
 
-**📐 Event schema** · version `1.0`, metadata only — a one-line delta and an optional pointer, never payloads
+## 📐 Event schema
+
+Version `1.0`, metadata only — a one-line delta and an optional pointer, never payloads
 
 | Field | Type | Rule |
 |---|---|---|
@@ -76,13 +84,13 @@ outcome, row = emit("example-team", "nightly-job", "completed", "27 of 28 review
 | `run_id` / `parent_event_id` / `model` / `outcome` | string \| null | optional attribution |
 | `latency_ms` | int ≥ 0 \| null | optional |
 
-**🛡️ Safety model**
+## 🛡️ Safety model
 - **Env-only config.** Endpoint, token, and file paths come from `LEDGER_ENDPOINT` / `LEDGER_TOKEN` / `LEDGER_FILE` / `LEDGER_SPOOL` (see `.env.example`). Nothing points anywhere by default; unset means a local JSONL file under `~/.local/state/ledger-emit/`.
 - **Content screen at the edge.** Free-text fields are screened for secret-shaped patterns (private-key blocks, vendor tokens, credential assignments, connection strings, bearer tokens — including base64/hex-encoded forms) *before* any write, spool included. A refusal names the field and pattern class, never the value. It is an accidental-paste guard, not a DLP boundary.
 - **Never silently lost, never invented.** Transport failure spools locally for `--flush-spool`; a missing result prints `MISSING`; an unreadable ledger exits `3` so consumers print `UNMEASURED`.
 - **Bounded by construction.** Delta ≤ 200 chars, pointer ≤ 512, slugs only, unknown fields refused. The ledger stays metadata, not a payload store.
 
-**🧪 Tests**
+## 🧪 Tests
 
 ```bash
 python -m unittest discover -s tests -v   # stdlib only, synthetic data
@@ -90,4 +98,6 @@ python -m unittest discover -s tests -v   # stdlib only, synthetic data
 
 Covers the MISSING discipline, spool-on-failure + flush replay, the meter token rule, schema refusals, the content screen, and latest-per-task slicing.
 
-**📄 License** — Apache-2.0. See [LICENSE](LICENSE).
+## 📄 License
+
+Apache-2.0. See [LICENSE](LICENSE).
